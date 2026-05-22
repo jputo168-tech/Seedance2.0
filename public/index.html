@@ -2,7 +2,7 @@
 <html lang="pt-BR" class="dark">
 <head>
   <meta charset="UTF-8">
-  <title>Seedance Final</title>
+  <title>Seedance V2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { background-color: #030303; color: white; }
@@ -14,44 +14,44 @@
     <div class="card space-y-4">
       <h2 class="text-violet-400 font-bold text-lg">Configurações</h2>
       <input type="password" id="api-key" class="w-full bg-black p-3 rounded-lg border border-white/10" placeholder="Chave OpenRouter">
-      <textarea id="prompt" class="w-full bg-black p-3 rounded-lg border border-white/10" rows="4" placeholder="Prompt..."></textarea>
-      <button onclick="gerar()" class="w-full py-3 bg-violet-600 rounded-lg font-bold hover:bg-violet-500">GERAR VÍDEO</button>
+      <textarea id="prompt" class="w-full bg-black p-3 rounded-lg border border-white/10" rows="4" placeholder="Descreva o seu vídeo..."></textarea>
+      <button onclick="diagnostico()" class="w-full py-3 bg-violet-600 rounded-lg font-bold hover:bg-violet-500">GERAR VÍDEO</button>
     </div>
     <div class="card flex flex-col gap-4">
       <div id="status" class="text-zinc-400 text-sm italic">Aguardando comando...</div>
       <video id="player" class="w-full hidden rounded-lg" controls></video>
-      <a id="btn-download" class="hidden w-full py-3 bg-indigo-600 text-center rounded-lg font-bold cursor-pointer">BAIXAR VÍDEO</a>
     </div>
   </main>
+
   <script>
-    async function gerar() {
+    async function diagnostico() {
+      const status = document.getElementById('status');
       const key = document.getElementById('api-key').value;
       const prompt = document.getElementById('prompt').value;
-      const status = document.getElementById('status');
-      const player = document.getElementById('player');
-      const btn = document.getElementById('btn-download');
-      status.innerText = "Processando...";
+
+      if (!key) { alert("Erro: Chave API vazia!"); return; }
+      status.innerText = "Conectando ao OpenRouter...";
+
       try {
         const res = await fetch('https://openrouter.ai/api/v1/videos', {
           method: 'POST',
           headers: {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'},
           body: JSON.stringify({model: "bytedance/seedance-2.0", prompt: prompt})
         });
+
         const data = await res.json();
-        let finalUrl = null;
-        while (!finalUrl) {
-          status.innerText = "Renderizando...";
-          const poll = await fetch(`https://openrouter.ai/api/v1/videos/${data.id}`, { headers: {'Authorization': 'Bearer ' + key} });
-          const res = await poll.json();
-          if (res.status === "completed") finalUrl = res.content_url || res.unsigned_urls[0];
-          else await new Promise(r => setTimeout(r, 4000));
+        console.log("Resposta da API:", data); // Verifique isto no F12 > Console
+
+        if (data.error) {
+          alert("Erro da API: " + JSON.stringify(data.error));
+          status.innerText = "Erro: " + data.error.message;
+        } else {
+          status.innerText = "Sucesso! Processando ID: " + data.id;
+          // ... resto do seu código de polling ...
         }
-        const blob = await (await fetch(finalUrl, { headers: {'Authorization': 'Bearer ' + key} })).blob();
-        const url = URL.createObjectURL(blob);
-        player.src = url; player.classList.remove('hidden');
-        btn.href = url; btn.classList.remove('hidden');
-        status.innerText = "Pronto!";
-      } catch (e) { alert("Erro: " + e.message); }
+      } catch (e) {
+        alert("Erro fatal: " + e.message);
+      }
     }
   </script>
 </body>
