@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <title>Seedance Final</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #030303; color: white; }
+    .card { background: #0a0a0d; border: 1px solid #16161f; border-radius: 16px; padding: 24px; }
+  </style>
+</head>
+<body class="p-6">
+  <main class="max-w-4xl mx-auto grid md:grid-cols-2 gap-8">
+    <div class="card space-y-4">
+      <h2 class="text-violet-400 font-bold text-lg">Configurações</h2>
+      <input type="password" id="api-key" class="w-full bg-black p-3 rounded-lg border border-white/10" placeholder="Chave OpenRouter">
+      <textarea id="prompt" class="w-full bg-black p-3 rounded-lg border border-white/10" rows="4" placeholder="Prompt..."></textarea>
+      <button onclick="gerar()" class="w-full py-3 bg-violet-600 rounded-lg font-bold hover:bg-violet-500">GERAR VÍDEO</button>
+    </div>
+    <div class="card flex flex-col gap-4">
+      <div id="status" class="text-zinc-400 text-sm italic">Aguardando comando...</div>
+      <video id="player" class="w-full hidden rounded-lg" controls></video>
+      <a id="btn-download" class="hidden w-full py-3 bg-indigo-600 text-center rounded-lg font-bold cursor-pointer">BAIXAR VÍDEO</a>
+    </div>
+  </main>
+  <script>
+    async function gerar() {
+      const key = document.getElementById('api-key').value;
+      const prompt = document.getElementById('prompt').value;
+      const status = document.getElementById('status');
+      const player = document.getElementById('player');
+      const btn = document.getElementById('btn-download');
+      status.innerText = "Processando...";
+      try {
+        const res = await fetch('https://openrouter.ai/api/v1/videos', {
+          method: 'POST',
+          headers: {'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'},
+          body: JSON.stringify({model: "bytedance/seedance-2.0", prompt: prompt})
+        });
+        const data = await res.json();
+        let finalUrl = null;
+        while (!finalUrl) {
+          status.innerText = "Renderizando...";
+          const poll = await fetch(`https://openrouter.ai/api/v1/videos/${data.id}`, { headers: {'Authorization': 'Bearer ' + key} });
+          const res = await poll.json();
+          if (res.status === "completed") finalUrl = res.content_url || res.unsigned_urls[0];
+          else await new Promise(r => setTimeout(r, 4000));
+        }
+        const blob = await (await fetch(finalUrl, { headers: {'Authorization': 'Bearer ' + key} })).blob();
+        const url = URL.createObjectURL(blob);
+        player.src = url; player.classList.remove('hidden');
+        btn.href = url; btn.classList.remove('hidden');
+        status.innerText = "Pronto!";
+      } catch (e) { alert("Erro: " + e.message); }
+    }
+  </script>
+</body>
+</html>
